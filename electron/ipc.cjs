@@ -257,18 +257,46 @@ function setupIPC() {
     });
 
     // --- Sales IPC ---
-    ipcMain.handle('process-sale', (event, { customer_id, payment_method, items, total }) => {
+    function getNextVoucherNumber(voucher_type, point_of_sale) {
+        try {
+            const row = db.prepare(`
+                SELECT COALESCE(MAX(voucher_number), 0) as max_number
+                FROM sales
+                WHERE voucher_type = ? AND point_of_sale = ?
+            `).get(voucher_type, point_of_sale);
+            return (row?.max_number || 0) + 1;
+        } catch (err) {
+            console.error('Error getting next voucher number:', err);
+            return 1;
+        }
+    }
+
+    ipcMain.handle('process-sale', (event, { customer_id, payment_method, items, total, voucher_type = 'B', point_of_sale = 1, voucher_number = null }) => {
         try {
             const processSaleTx = db.transaction(() => {
-                // 1. Insert into sales
+                // 1. Build voucher metadata
+                const voucherNum = voucher_number || getNextVoucherNumber(voucher_type, point_of_sale);
+                const cae = `CAE-${Math.floor(100000000 + Math.random() * 900000000)}`;
+                const caeExpiry = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(); // +10 días
+
+                // 2. Insert into sales
                 const saleStmt = db.prepare(`
-                    INSERT INTO sales (customer_id, payment_method, total)
-                    VALUES (?, ?, ?)
+                    INSERT INTO sales (customer_id, payment_method, total, voucher_type, point_of_sale, voucher_number, voucher_cae, voucher_cae_expiry)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 `);
-                const saleInfo = saleStmt.run(customer_id || null, payment_method || 'cash', total);
+                const saleInfo = saleStmt.run(
+                    customer_id || null,
+                    payment_method || 'cash',
+                    total,
+                    voucher_type,
+                    point_of_sale,
+                    voucherNum,
+                    cae,
+                    caeExpiry
+                );
                 const saleId = saleInfo.lastInsertRowid;
 
-                // 2. Insert into sale_items and update product stock
+                // 3. Insert into sale_items and update product stock
                 const itemStmt = db.prepare(`
                     INSERT INTO sale_items (sale_id, product_id, quantity, price, subtotal)
                     VALUES (?, ?, ?, ?, ?)
@@ -290,11 +318,11 @@ function setupIPC() {
                     stockStmt.run(item.quantity, item.product_id);
                 }
 
-                return saleId;
+                return { saleId, voucher: { voucher_type, point_of_sale, voucher_number: voucherNum, voucher_cae: cae, voucher_cae_expiry: caeExpiry } };
             });
 
-            const saleId = processSaleTx();
-            return { success: true, saleId };
+            const result = processSaleTx();
+            return { success: true, saleId: result.saleId, voucher: result.voucher };
         } catch (err) {
             console.error('Error processing sale:', err);
             return { success: false, error: err.message };

@@ -32,6 +32,11 @@ export function SalesPage() {
   const [paymentMethod, setPaymentMethod] = useState('cash'); // 'cash', 'card', 'insurance'
   const [cashAmount, setCashAmount] = useState('');
 
+  // Voucher/legal invoice metadata
+  const [voucherType, setVoucherType] = useState('B');
+  const [pointOfSale, setPointOfSale] = useState(1);
+  const [voucherNumber, setVoucherNumber] = useState('');
+
   // UI / Modal state
   const [processing, setProcessing] = useState(false);
   const [lastSale, setLastSale] = useState(null);
@@ -249,6 +254,12 @@ export function SalesPage() {
       return;
     }
 
+    // Validate voucher / comprobante fields before processing
+    if (!voucherType || !pointOfSale || Number(pointOfSale) <= 0) {
+      alert('Completa los datos de comprobante: tipo y punto de venta.');
+      return;
+    }
+
     setProcessing(true);
 
     const salePayload = {
@@ -261,6 +272,9 @@ export function SalesPage() {
         price: item.price,
         subtotal: item.subtotal,
       })),
+      voucher_type: voucherType,
+      point_of_sale: pointOfSale,
+      voucher_number: voucherNumber ? Number(voucherNumber) : null,
     };
 
     try {
@@ -279,36 +293,20 @@ export function SalesPage() {
             netTotal,
             cashAmount: cashNum,
             changeAmount,
+            voucher_type: res.voucher?.voucher_type,
+            point_of_sale: res.voucher?.point_of_sale,
+            voucher_number: res.voucher?.voucher_number,
+            voucher_cae: res.voucher?.voucher_cae,
+            voucher_cae_expiry: res.voucher?.voucher_cae_expiry,
           });
           setShowSuccessModal(true);
 
-          // Clear cart & state
           setCart([]);
           setSelectedCustomer(null);
           setCashAmount('');
-          loadProducts(); // refresh stock list
         } else {
           alert('Error al registrar la venta: ' + res.error);
         }
-      } else {
-        // Demo mode fallback
-        setLastSale({
-          id: Math.floor(Math.random() * 1000) + 1,
-          date: new Date().toLocaleString(),
-          customer: selectedCustomer,
-          paymentMethod,
-          items: [...cart],
-          grossTotal,
-          discountAmount,
-          discountRate,
-          netTotal,
-          cashAmount: cashNum,
-          changeAmount,
-        });
-        setShowSuccessModal(true);
-        setCart([]);
-        setSelectedCustomer(null);
-        setCashAmount('');
       }
     } catch (err) {
       console.error('Error during checkout:', err);
@@ -798,6 +796,22 @@ export function SalesPage() {
                 <span>Cliente:</span>
                 <span className="font-semibold">{lastSale.customer ? lastSale.customer.name : 'Consumidor Final'}</span>
               </div>
+              <div className="grid grid-cols-2 gap-3 text-gray-600 dark:text-gray-300 text-xs">
+                <div>
+                  <div className="font-semibold">Comprobante</div>
+                  <div>{lastSale.voucher_type || 'B'} - {lastSale.point_of_sale || 1}-{lastSale.voucher_number || '***'}</div>
+                </div>
+                <div>
+                  <div className="font-semibold">CAE</div>
+                  <div>{lastSale.voucher_cae || 'Pendiente'}</div>
+                </div>
+              </div>
+              {lastSale.voucher_cae_expiry && (
+                <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
+                  <span>CAE vence:</span>
+                  <span>{new Date(lastSale.voucher_cae_expiry).toLocaleDateString()}</span>
+                </div>
+              )}
               <div className="flex justify-between text-gray-600 dark:text-gray-300">
                 <span>Método de Pago:</span>
                 <span className="font-semibold capitalize">{lastSale.paymentMethod}</span>

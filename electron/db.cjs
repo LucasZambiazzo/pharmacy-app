@@ -68,6 +68,11 @@ function initDB() {
       payment_method TEXT, -- 'cash', 'card', 'insurance'
       customer_id INTEGER,
       user_id INTEGER,
+      voucher_type TEXT DEFAULT 'B',
+      point_of_sale INTEGER DEFAULT 1,
+      voucher_number INTEGER,
+      voucher_cae TEXT,
+      voucher_cae_expiry TEXT,
       FOREIGN KEY(customer_id) REFERENCES customers(id),
       FOREIGN KEY(user_id) REFERENCES users(id)
     )`,
@@ -131,6 +136,33 @@ function initDB() {
             db.exec(sql);
         }
     })();
+
+    // Migration for sales voucher metadata
+    try {
+        db.prepare("ALTER TABLE sales ADD COLUMN voucher_type TEXT DEFAULT 'B'").run();
+    } catch (e) {
+        // column already exists
+    }
+    try {
+        db.prepare('ALTER TABLE sales ADD COLUMN point_of_sale INTEGER DEFAULT 1').run();
+    } catch (e) {
+        // column already exists
+    }
+    try {
+        db.prepare('ALTER TABLE sales ADD COLUMN voucher_number INTEGER').run();
+    } catch (e) {
+        // column already exists
+    }
+    try {
+        db.prepare('ALTER TABLE sales ADD COLUMN voucher_cae TEXT').run();
+    } catch (e) {
+        // column already exists
+    }
+    try {
+        db.prepare('ALTER TABLE sales ADD COLUMN voucher_cae_expiry TEXT').run();
+    } catch (e) {
+        // column already exists
+    }
 
     console.log('Database initialized successfully');
 }

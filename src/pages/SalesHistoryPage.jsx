@@ -199,14 +199,15 @@ export function SalesHistoryPage() {
         <div className="overflow-x-auto flex-1">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                <th className="p-4">N° Ticket</th>
-                <th className="p-4">Fecha y Hora</th>
-                <th className="p-4">Cliente</th>
-                <th className="p-4">Método de Pago</th>
-                <th className="p-4 text-right">Total</th>
-                <th className="p-4 text-center">Acciones</th>
-              </tr>
+                <tr className="border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                                <th className="p-4">N° Ticket</th>
+                                <th className="p-4">Fecha y Hora</th>
+                                <th className="p-4">Comprobante</th>
+                                <th className="p-4">Cliente</th>
+                                <th className="p-4">Método de Pago</th>
+                                <th className="p-4 text-right">Total</th>
+                                <th className="p-4 text-center">Acciones</th>
+                              </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-700 text-sm">
               {loading ? (
@@ -228,6 +229,10 @@ export function SalesHistoryPage() {
                     <td className="p-4 text-gray-600 dark:text-gray-300 flex items-center gap-1.5">
                       <Calendar size={14} className="text-gray-400" />
                       {sale.date}
+                    </td>
+                    <td className="p-4 text-sm text-gray-700 dark:text-gray-300">
+                      <div className="font-semibold">{sale.voucher_type || 'B'} - {sale.point_of_sale || 1}-{sale.voucher_number || '---'}</div>
+                      {sale.voucher_cae && <div className="text-xs text-gray-400">CAE: {sale.voucher_cae}</div>}
                     </td>
                     <td className="p-4">
                       {sale.customer_name ? (
@@ -321,6 +326,14 @@ export function SalesHistoryPage() {
                     Obra Social: {selectedSale.insurance_plan_name} (Afiliado: {selectedSale.insurance_number || 'N/A'})
                   </div>
                 )}
+                {/* Voucher / Comprobante info */}
+                <div className="mt-3 text-xs text-gray-600 dark:text-gray-300">
+                  <div className="font-medium">Comprobante:</div>
+                  <div>{selectedSale.voucher_type || 'B'} - {selectedSale.point_of_sale || 1}-{selectedSale.voucher_number || '---'}</div>
+                  {selectedSale.voucher_cae && (
+                    <div className="mt-1 text-xs text-gray-500">CAE: {selectedSale.voucher_cae} • Vence: {selectedSale.voucher_cae_expiry ? new Date(selectedSale.voucher_cae_expiry).toLocaleDateString() : 'N/A'}</div>
+                  )}
+                </div>
               </div>
 
               {/* Items List Table */}
