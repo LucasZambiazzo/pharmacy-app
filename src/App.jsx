@@ -6,6 +6,8 @@ import { CustomersPage } from './pages/CustomersPage';
 import { SalesPage } from './pages/SalesPage';
 import { SalesHistoryPage } from './pages/SalesHistoryPage';
 import { InsuranceManagementPage } from './pages/InsuranceManagementPage';
+import { CashRegisterPage } from './pages/CashRegisterPage';
+import { ReportsPage } from './pages/ReportsPage';
 
 function Dashboard({ stats }) {
   return (
@@ -87,6 +89,8 @@ function App() {
         {currentView === 'sales-history' && <SalesHistoryPage />}
         {currentView === 'insurance' && <InsuranceManagementPage />}
         {currentView === 'customers' && <CustomersPage />}
+        {currentView === 'cash-register' && <CashRegisterPage />}
+        {currentView === 'reports' && <ReportsPage />}
         {currentView === 'suppliers' && <div className="p-8 text-gray-500">Módulo de Proveedores en desarrollo...</div>}
         {currentView === 'settings' && <div className="p-8 text-gray-500">Configuración en desarrollo...</div>}
       </main>

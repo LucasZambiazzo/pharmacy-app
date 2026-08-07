@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Plus, Filter, MoreVertical, AlertCircle, Database } from 'lucide-react';
+import { Search, Plus, Filter, MoreVertical, AlertCircle, Database, AlertTriangle } from 'lucide-react';
 import { ProductModal } from '../components/ProductModal';
 
 const MOCK_NATIONAL_VADEMECUM = [
@@ -20,11 +20,28 @@ const MOCK_NATIONAL_VADEMECUM = [
     { id: 15, name: "Optamox Duo 1g x 14 comp.", barcode: "7791234560157", price: 5400, stock: 15, min_stock: 5, droga_base: "Amoxicilina + Ácido Clavulánico", description: "Antibiótico reforzado para infecciones resistentes" }
 ];
 
+const DEMO_LOW_STOCK_OVERRIDES = {
+    'Actron 600 Rápida Acción x 10 cáp.': 7,
+    'Amoxidal Duo 875mg x 14 comp.': 2,
+    'Paracetamol 500mg Raffo x 20 comp.': 3,
+};
+
+function applyDemoLowStock(items) {
+    return (items || []).map((product) => {
+        if (DEMO_LOW_STOCK_OVERRIDES[product.name] !== undefined) {
+            return { ...product, stock: DEMO_LOW_STOCK_OVERRIDES[product.name] };
+        }
+        return product;
+    });
+}
+
 export function ProductsPage() {
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [isModalOpen, setIsModalOpen] = useState(false);
+
+    const lowStockCount = products.filter((product) => (product.stock ?? 0) <= (product.min_stock ?? 0)).length;
 
     // Fetch products
     useEffect(() => {
@@ -35,18 +52,18 @@ export function ProductsPage() {
         try {
             if (window.electronAPI) {
                 const data = await window.electronAPI.getProducts({ search: searchTerm });
-                setProducts(data || []);
+                setProducts(applyDemoLowStock(data || []));
             } else {
                 // Browser fallback
                 if (!searchTerm.trim()) {
-                    setProducts(MOCK_NATIONAL_VADEMECUM);
+                    setProducts(applyDemoLowStock(MOCK_NATIONAL_VADEMECUM));
                 } else {
                     const term = searchTerm.toLowerCase().trim();
-                    setProducts(MOCK_NATIONAL_VADEMECUM.filter(p => 
+                    setProducts(applyDemoLowStock(MOCK_NATIONAL_VADEMECUM.filter(p => 
                         p.name.toLowerCase().includes(term) ||
                         (p.droga_base && p.droga_base.toLowerCase().includes(term)) ||
                         (p.barcode && p.barcode.includes(term))
-                    ));
+                    )));
                 }
             }
         } catch (err) {
@@ -100,7 +117,11 @@ export function ProductsPage() {
                     <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Inventario de Medicamentos</h1>
                     <p className="text-gray-500 dark:text-gray-400">Gestiona el stock, drogas base y vademécum nacional</p>
                 </div>
-                <div className="flex gap-3">
+                <div className="flex gap-3 items-center">
+                    <span className="hidden md:inline-flex items-center gap-2 px-3 py-2 rounded-full bg-amber-100 text-amber-700 text-sm font-medium">
+                        <AlertTriangle size={16} />
+                        {lowStockCount} con stock bajo
+                    </span>
                     <button
                         onClick={handleSeedVademecum}
                         className="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white px-4 py-2.5 rounded-lg shadow-sm transition-all cursor-pointer text-sm font-semibold"
@@ -185,6 +206,12 @@ export function ProductsPage() {
                                             <div className={`font-semibold ${product.stock <= product.min_stock ? 'text-red-600' : 'text-gray-700 dark:text-gray-300'}`}>
                                                 {product.stock}
                                             </div>
+                                            {product.stock <= product.min_stock && (
+                                                <div className="mt-1 inline-flex items-center gap-1 text-xs text-red-600 font-medium">
+                                                    <AlertTriangle size={12} />
+                                                    Stock bajo
+                                                </div>
+                                            )}
                                         </td>
                                         <td className="p-4 text-right font-medium text-gray-900 dark:text-gray-100">
                                             ${product.price.toFixed(2)}

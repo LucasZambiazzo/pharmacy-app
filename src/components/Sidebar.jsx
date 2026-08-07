@@ -1,5 +1,5 @@
 import React from 'react';
-import { Package, ShoppingCart, Users, Truck, Settings, BarChart3, LogOut, History, ShieldCheck } from 'lucide-react';
+import { Package, ShoppingCart, Users, Truck, Settings, BarChart3, LogOut, History, ShieldCheck, DollarSign } from 'lucide-react';
 
 const menuItems = [
     { id: 'dashboard', label: 'Inicio', icon: BarChart3 },
@@ -8,6 +8,8 @@ const menuItems = [
     { id: 'sales-history', label: 'Historial Ventas', icon: History },
     { id: 'insurance', label: 'Obras Sociales', icon: ShieldCheck },
     { id: 'customers', label: 'Clientes', icon: Users },
+    { id: 'cash-register', label: 'Caja', icon: DollarSign },
+    { id: 'reports', label: 'Reportes', icon: BarChart3 },
     { id: 'suppliers', label: 'Proveedores', icon: Truck },
     { id: 'settings', label: 'Configuración', icon: Settings },
 ];

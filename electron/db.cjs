@@ -163,6 +163,21 @@ function initDB() {
     } catch (e) {
         // column already exists
     }
+    try {
+        db.prepare('ALTER TABLE sales ADD COLUMN discount_type TEXT').run();
+    } catch (e) {
+        // column already exists
+    }
+    try {
+        db.prepare('ALTER TABLE sales ADD COLUMN discount_value REAL DEFAULT 0').run();
+    } catch (e) {
+        // column already exists
+    }
+    try {
+        db.prepare('ALTER TABLE sales ADD COLUMN discount_reason TEXT').run();
+    } catch (e) {
+        // column already exists
+    }
 
     console.log('Database initialized successfully');
 }

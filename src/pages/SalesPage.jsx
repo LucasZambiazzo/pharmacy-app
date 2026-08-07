@@ -4,6 +4,21 @@ import {
   CreditCard, Banknote, ShieldCheck, CheckCircle2, AlertCircle, RefreshCw, X, QrCode, FileCheck 
 } from 'lucide-react';
 
+const DEMO_LOW_STOCK_OVERRIDES = {
+  'Paracetamol 500mg Raffo x 20 comp.': 3,
+  'Actron 600 Rápida Acción x 10 cáp.': 7,
+  'Amoxidal Duo 875mg x 14 comp.': 2,
+};
+
+function applyDemoLowStock(items) {
+  return (items || []).map((product) => {
+    if (DEMO_LOW_STOCK_OVERRIDES[product.name] !== undefined) {
+      return { ...product, stock: DEMO_LOW_STOCK_OVERRIDES[product.name] };
+    }
+    return product;
+  });
+}
+
 export function SalesPage() {
   // Products state
   const [products, setProducts] = useState([]);
@@ -31,6 +46,11 @@ export function SalesPage() {
   // Payment state
   const [paymentMethod, setPaymentMethod] = useState('cash'); // 'cash', 'card', 'insurance'
   const [cashAmount, setCashAmount] = useState('');
+
+  // Discount state
+  const [discountType, setDiscountType] = useState('none');
+  const [discountValue, setDiscountValue] = useState('');
+  const [discountReason, setDiscountReason] = useState('');
 
   // Voucher/legal invoice metadata
   const [voucherType, setVoucherType] = useState('B');
@@ -60,15 +80,15 @@ export function SalesPage() {
     try {
       if (window.electronAPI) {
         const data = await window.electronAPI.getProducts({ search: searchTerm });
-        setProducts(data);
+        setProducts(applyDemoLowStock(data));
       } else {
         // Demo mock data when running outside Electron
-        setProducts([
+        setProducts(applyDemoLowStock([
           { id: 1, name: 'Paracetamol 500mg', barcode: '7791234567890', price: 850, stock: 45, droga_base: 'Paracetamol' },
           { id: 2, name: 'Ibuprofeno 600mg', barcode: '7791234567891', price: 1200, stock: 3, droga_base: 'Ibuprofeno' },
           { id: 3, name: 'Amoxidal 500mg Duo', barcode: '7791234567892', price: 3400, stock: 12, droga_base: 'Amoxicilina' },
           { id: 4, name: 'Sertal Compuesto', barcode: '7791234567893', price: 2100, stock: 0, droga_base: 'Propinox' },
-        ]);
+        ]));
       }
     } catch (err) {
       console.error('Error loading products:', err);
@@ -231,8 +251,13 @@ export function SalesPage() {
     }
   }
 
-  const discountAmount = (grossTotal * discountRate) / 100;
-  const netTotal = grossTotal - discountAmount;
+  const insuranceDiscountAmount = (grossTotal * discountRate) / 100;
+  const manualDiscountAmount = discountType === 'percent'
+    ? Math.min(grossTotal, ((Number(discountValue) || 0) / 100) * grossTotal)
+    : discountType === 'fixed'
+      ? Math.min(grossTotal, Number(discountValue) || 0)
+      : 0;
+  const netTotal = grossTotal - insuranceDiscountAmount - manualDiscountAmount;
 
   // Change calculation for cash payments
   const cashNum = parseFloat(cashAmount) || 0;
@@ -275,6 +300,9 @@ export function SalesPage() {
       voucher_type: voucherType,
       point_of_sale: pointOfSale,
       voucher_number: voucherNumber ? Number(voucherNumber) : null,
+      discount_type: discountType,
+      discount_value: discountType === 'none' ? 0 : Number(discountValue || 0),
+      discount_reason: discountReason.trim() || null,
     };
 
     try {
@@ -288,7 +316,8 @@ export function SalesPage() {
             paymentMethod,
             items: [...cart],
             grossTotal,
-            discountAmount,
+            discountAmount: insuranceDiscountAmount,
+            manualDiscountAmount,
             discountRate,
             netTotal,
             cashAmount: cashNum,
@@ -304,6 +333,9 @@ export function SalesPage() {
           setCart([]);
           setSelectedCustomer(null);
           setCashAmount('');
+          setDiscountType('none');
+          setDiscountValue('');
+          setDiscountReason('');
         } else {
           alert('Error al registrar la venta: ' + res.error);
         }
@@ -713,6 +745,46 @@ export function SalesPage() {
               </div>
             </div>
 
+            {/* Discount Controls */}
+            {cart.length > 0 && (
+              <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 p-3 space-y-2">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Descuento adicional
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={discountType}
+                    onChange={(e) => {
+                      setDiscountType(e.target.value);
+                      if (e.target.value === 'none') setDiscountValue('');
+                    }}
+                    className="px-2 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                  >
+                    <option value="none">Sin descuento</option>
+                    <option value="percent">Porcentaje</option>
+                    <option value="fixed">Monto fijo</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    step={discountType === 'percent' ? '1' : '0.01'}
+                    placeholder={discountType === 'percent' ? '10' : '500'}
+                    value={discountValue}
+                    onChange={(e) => setDiscountValue(e.target.value)}
+                    disabled={discountType === 'none'}
+                    className="px-2 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 disabled:opacity-60"
+                  />
+                </div>
+                <input
+                  type="text"
+                  placeholder="Motivo del descuento (opcional)"
+                  value={discountReason}
+                  onChange={(e) => setDiscountReason(e.target.value)}
+                  className="w-full px-2 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                />
+              </div>
+            )}
+
             {/* Cash change calculator */}
             {paymentMethod === 'cash' && cart.length > 0 && (
               <div className="flex items-center justify-between bg-gray-50 dark:bg-gray-900/50 p-3 rounded-xl border border-gray-200 dark:border-gray-700">
@@ -741,10 +813,16 @@ export function SalesPage() {
                 <span>Subtotal Bruto:</span>
                 <span>${grossTotal.toFixed(2)}</span>
               </div>
-              {discountAmount > 0 && (
+              {insuranceDiscountAmount > 0 && (
                 <div className="flex justify-between text-green-600 dark:text-green-400 font-medium">
                   <span>Descuento Obra Social ({discountRate}%):</span>
-                  <span>-${discountAmount.toFixed(2)}</span>
+                  <span>-${insuranceDiscountAmount.toFixed(2)}</span>
+                </div>
+              )}
+              {manualDiscountAmount > 0 && (
+                <div className="flex justify-between text-amber-600 dark:text-amber-400 font-medium">
+                  <span>Descuento adicional:</span>
+                  <span>-${manualDiscountAmount.toFixed(2)}</span>
                 </div>
               )}
               <div className="flex justify-between items-center pt-2 text-lg font-bold text-gray-900 dark:text-white border-t border-gray-200 dark:border-gray-700">
@@ -828,6 +906,12 @@ export function SalesPage() {
                 <div className="flex justify-between text-xs text-green-600 font-semibold border-t border-gray-200 dark:border-gray-700 pt-1">
                   <span>Descuento Obra Social:</span>
                   <span>-${lastSale.discountAmount.toFixed(2)}</span>
+                </div>
+              )}
+              {lastSale.manualDiscountAmount > 0 && (
+                <div className="flex justify-between text-xs text-amber-600 font-semibold border-t border-gray-200 dark:border-gray-700 pt-1">
+                  <span>Descuento adicional:</span>
+                  <span>-${lastSale.manualDiscountAmount.toFixed(2)}</span>
                 </div>
               )}
               <div className="flex justify-between text-base font-bold text-gray-900 dark:text-white border-t border-gray-200 dark:border-gray-700 pt-2">

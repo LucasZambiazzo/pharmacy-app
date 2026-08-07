@@ -20,6 +20,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getSales: (params) => ipcRenderer.invoke('get-sales', params),
     getSaleDetails: (saleId) => ipcRenderer.invoke('get-sale-details', saleId),
 
+    // Cash register
+    getActiveCashRegister: () => ipcRenderer.invoke('get-active-cash-register'),
+    getCashRegisterHistory: () => ipcRenderer.invoke('get-cash-register-history'),
+    openCashRegister: (params) => ipcRenderer.invoke('open-cash-register', params),
+    closeCashRegister: (params) => ipcRenderer.invoke('close-cash-register', params),
+
+    // Reports
+    getReportsSummary: () => ipcRenderer.invoke('get-reports-summary'),
+    getTodaySales: () => ipcRenderer.invoke('get-today-sales'),
+    getLowStockProducts: () => ipcRenderer.invoke('get-low-stock-products'),
+
     // Online Validation & Settlements
     validatePrescription: (params) => ipcRenderer.invoke('validate-prescription', params),
     getInsuranceSettlements: () => ipcRenderer.invoke('get-insurance-settlements'),

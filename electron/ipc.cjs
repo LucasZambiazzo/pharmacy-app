@@ -271,7 +271,7 @@ function setupIPC() {
         }
     }
 
-    ipcMain.handle('process-sale', (event, { customer_id, payment_method, items, total, voucher_type = 'B', point_of_sale = 1, voucher_number = null }) => {
+    ipcMain.handle('process-sale', (event, { customer_id, payment_method, items, total, voucher_type = 'B', point_of_sale = 1, voucher_number = null, discount_type = 'none', discount_value = 0, discount_reason = null }) => {
         try {
             const processSaleTx = db.transaction(() => {
                 // 1. Build voucher metadata
@@ -281,8 +281,8 @@ function setupIPC() {
 
                 // 2. Insert into sales
                 const saleStmt = db.prepare(`
-                    INSERT INTO sales (customer_id, payment_method, total, voucher_type, point_of_sale, voucher_number, voucher_cae, voucher_cae_expiry)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO sales (customer_id, payment_method, total, voucher_type, point_of_sale, voucher_number, voucher_cae, voucher_cae_expiry, discount_type, discount_value, discount_reason)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 `);
                 const saleInfo = saleStmt.run(
                     customer_id || null,
@@ -292,7 +292,10 @@ function setupIPC() {
                     point_of_sale,
                     voucherNum,
                     cae,
-                    caeExpiry
+                    caeExpiry,
+                    discount_type || 'none',
+                    Number(discount_value || 0),
+                    discount_reason || null
                 );
                 const saleId = saleInfo.lastInsertRowid;
 
@@ -379,6 +382,111 @@ function setupIPC() {
         } catch (err) {
             console.error('Error fetching sale details:', err);
             return null;
+        }
+    });
+
+    // --- Reports IPC ---
+    ipcMain.handle('get-reports-summary', () => {
+        try {
+            const salesCount = db.prepare("SELECT COUNT(*) as count FROM sales WHERE date >= date('now', 'localtime')").get().count;
+            const salesTotal = db.prepare("SELECT COALESCE(SUM(total), 0) as total FROM sales WHERE date >= date('now', 'localtime')").get().total;
+            const lowStockCount = db.prepare('SELECT COUNT(*) as count FROM products WHERE stock <= min_stock').get().count;
+            const totalProducts = db.prepare('SELECT COUNT(*) as count FROM products').get().count;
+            return { salesCount, salesTotal, lowStockCount, totalProducts };
+        } catch (err) {
+            console.error('Error fetching reports summary:', err);
+            return { salesCount: 0, salesTotal: 0, lowStockCount: 0, totalProducts: 0 };
+        }
+    });
+
+    ipcMain.handle('get-today-sales', () => {
+        try {
+            return db.prepare(`
+                SELECT id, total, date
+                FROM sales
+                WHERE date >= date('now', 'localtime')
+                ORDER BY date DESC
+                LIMIT 10
+            `).all().map((sale) => ({
+                ...sale,
+                time: sale.date ? new Date(sale.date).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '—',
+            }));
+        } catch (err) {
+            console.error('Error fetching today sales:', err);
+            return [];
+        }
+    });
+
+    ipcMain.handle('get-low-stock-products', () => {
+        try {
+            return db.prepare(`
+                SELECT id, name, stock, min_stock
+                FROM products
+                WHERE stock <= min_stock
+                ORDER BY stock ASC
+                LIMIT 10
+            `).all();
+        } catch (err) {
+            console.error('Error fetching low stock products:', err);
+            return [];
+        }
+    });
+
+    // --- Cash Register IPC ---
+    ipcMain.handle('get-active-cash-register', () => {
+        try {
+            return db.prepare(`
+                SELECT * FROM cash_registers
+                WHERE status = 'open'
+                ORDER BY open_time DESC
+                LIMIT 1
+            `).get() || null;
+        } catch (err) {
+            console.error('Error fetching active cash register:', err);
+            return null;
+        }
+    });
+
+    ipcMain.handle('get-cash-register-history', () => {
+        try {
+            return db.prepare(`
+                SELECT * FROM cash_registers
+                ORDER BY open_time DESC
+                LIMIT 20
+            `).all();
+        } catch (err) {
+            console.error('Error fetching cash register history:', err);
+            return [];
+        }
+    });
+
+    ipcMain.handle('open-cash-register', (event, { start_amount, notes }) => {
+        try {
+            const stmt = db.prepare(`
+                INSERT INTO cash_registers (start_amount, end_amount, user_id, status, open_time)
+                VALUES (?, ?, ?, 'open', CURRENT_TIMESTAMP)
+            `);
+            const info = stmt.run(Number(start_amount || 0), null, null);
+            return { success: true, id: info.lastInsertRowid };
+        } catch (err) {
+            console.error('Error opening cash register:', err);
+            return { success: false, error: err.message };
+        }
+    });
+
+    ipcMain.handle('close-cash-register', (event, { id, end_amount, notes }) => {
+        try {
+            const stmt = db.prepare(`
+                UPDATE cash_registers
+                SET end_amount = ?, close_time = CURRENT_TIMESTAMP, status = 'closed'
+                WHERE id = ? AND status = 'open'
+            `);
+            const info = stmt.run(Number(end_amount || 0), id);
+            if (info.changes > 0) return { success: true };
+            return { success: false, error: 'No hay una caja abierta para cerrar.' };
+        } catch (err) {
+            console.error('Error closing cash register:', err);
+            return { success: false, error: err.message };
         }
     });
 
